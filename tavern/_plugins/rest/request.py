@@ -266,7 +266,8 @@ def get_request_args(rspec: dict, test_block_config: TestConfig) -> dict:
 @contextlib.contextmanager
 def _set_cookies_for_request(session: requests.Session, request_args: Mapping):
     """
-    Possibly reset session cookies for a single request then set them back.
+    Possibly reset session cookies for a single request then set them back,
+    together with any cookies that were set by the response.
     If no cookies were present in the request arguments, do nothing.
 
     This uses try/finally to ensure that session cookies are restored even
@@ -284,9 +285,11 @@ def _set_cookies_for_request(session: requests.Session, request_args: Mapping):
         try:
             yield
         finally:
-            # Restore the old cookies
+            # Restore the old cookies, then add the ones that the response set
+            response_cookies = session.cookies.copy()
             session.cookies.clear()
             session.cookies.update(old_cookies)
+            session.cookies.update(response_cookies)
     else:
         yield
 

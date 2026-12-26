@@ -223,6 +223,31 @@ class TestCookies:
 
         assert dict_from_cookiejar(mock_session.cookies) == {"a": "1"}
 
+    @pytest.mark.parametrize("request_cookies", ([], ["a"], [{"a": "override"}]))
+    def test_cookies_from_response_kept(self, req, request_cookies):
+        """Cookies set by the response are kept, next to the ones from before"""
+        from requests.utils import dict_from_cookiejar
+
+        cookiejar = RequestsCookieJar()
+        cookiejar.set("a", "1")
+        cookiejar.set("b", "2")
+
+        mock_session = Mock(spec=requests.Session, cookies=cookiejar)
+
+        req["cookies"] = request_cookies
+
+        with _set_cookies_for_request(mock_session, req):
+            assert dict_from_cookiejar(mock_session.cookies) == {}
+            # What requests does when the response has a Set-Cookie header
+            mock_session.cookies.set("b", "3")
+            mock_session.cookies.set("c", "4")
+
+        assert dict_from_cookiejar(mock_session.cookies) == {
+            "a": "1",
+            "b": "3",
+            "c": "4",
+        }
+
 
 class TestRequestArgs:
     def test_default_method(self, req, includes):
